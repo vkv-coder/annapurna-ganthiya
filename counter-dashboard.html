@@ -95,15 +95,17 @@ async function loadRoundContext(rounds) {
   const sessionIds = [...new Set(rounds.map((r) => r.session_id))];
   if (sessionIds.length === 0) return { sessionsById: {}, tablesById: {} };
 
-  const { data: sessions } = await supabaseClient
+  const { data: sessions, error: sessionsErr } = await supabaseClient
     .from('ag_sessions')
     .select('id, table_id, persons_count, customer_whatsapp')
     .in('id', sessionIds);
+  if (sessionsErr) console.error('loadRoundContext: failed to load sessions, showing stale/empty data', sessionsErr);
 
   const tableIds = [...new Set((sessions || []).map((s) => s.table_id))];
-  const { data: tables } = tableIds.length
+  const { data: tables, error: tablesErr } = tableIds.length
     ? await supabaseClient.from('ag_tables').select('id, table_no').in('id', tableIds)
     : { data: [] };
+  if (tablesErr) console.error('loadRoundContext: failed to load tables, showing stale/empty data', tablesErr);
 
   const sessionsById = {};
   (sessions || []).forEach((s) => { sessionsById[s.id] = s; });
@@ -115,10 +117,11 @@ async function loadRoundContext(rounds) {
 
 async function loadItemsForRounds(roundIds) {
   if (roundIds.length === 0) return {};
-  const { data: items } = await supabaseClient
+  const { data: items, error: itemsErr } = await supabaseClient
     .from('ag_order_items')
     .select('round_id, item_name, price, qty, prepared, served')
     .in('round_id', roundIds);
+  if (itemsErr) console.error('loadItemsForRounds: failed to load order items, showing stale/empty data', itemsErr);
 
   const byRound = {};
   (items || []).forEach((i) => {
@@ -414,14 +417,19 @@ let qrLoaded = false;
 
 async function loadQrCodes() {
   if (qrLoaded) return;
-  qrLoaded = true;
   const grid = document.getElementById('qrGrid');
 
-  const { data: tables } = await supabaseClient
+  const { data: tables, error } = await supabaseClient
     .from('ag_tables')
     .select('id, table_no')
     .eq('active', true)
     .order('table_no', { ascending: true });
+
+  if (error) {
+    console.error('loadQrCodes: failed to load tables, leaving qrLoaded false so it can be retried', error);
+    return;
+  }
+  qrLoaded = true;
 
   grid.innerHTML = (tables || []).map((t) => `
     <div class="qr-card">
