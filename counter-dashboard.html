@@ -325,12 +325,13 @@ function toggleRound(roundId) {
 }
 
 async function loadActiveWaiters() {
-  const { data } = await supabaseClient
+  const { data, error } = await supabaseClient
     .from('ag_staff')
     .select('staff_user_id, name')
     .eq('role', 'waiter')
     .eq('active', true)
     .order('name', { ascending: true });
+  if (error) console.error('loadActiveWaiters: failed to load waiters, reassign dropdown will show empty', error);
   activeWaiters = data || [];
 }
 
